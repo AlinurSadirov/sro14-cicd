@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Калькулятор среднего балла</title></head>
+<body>
+<h1>Калькулятор среднего балла</h1>
+<input id="scores" placeholder="90 85 77">
+<button id="go">Посчитать</button>
+<p id="out"></p>
+<script type="module">
+import { average } from './gpa.js';
+document.getElementById('go').onclick = () => {
+  const out = document.getElementById('out');
+  try {
+    const v = document.getElementById('scores').value.trim();
+    out.textContent = 'Средний балл: ' + average(v ? v.split(/\s+/).map(Number) : []);
+  } catch (e) { out.textContent = e.message; }
+};
+</script>
+</body>
+</html>
