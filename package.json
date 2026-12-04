@@ -1,0 +1,1 @@
+{ "name": "sro14-cicd", "private": true, "type": "module", "scripts": { "test": "node --test" } }
