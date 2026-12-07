@@ -1,1 +1,17 @@
-{ "name": "sro14-cicd", "private": true, "type": "module", "scripts": { "test": "node --test" } }
+{
+  "name": "sro14-cicd",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "test:ci": "node --test --experimental-test-coverage --test-coverage-exclude=test/** --test-coverage-lines=80 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=reports/junit.xml --test-reporter=lcov --test-reporter-destination=reports/lcov.info",
+    "lint": "eslint . --max-warnings=0",
+    "lint:ci": "eslint . --max-warnings=0 -f json -o reports/eslint.json",
+    "gate": "node scripts/quality-gate.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0"
+  }
+}
