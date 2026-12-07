@@ -3,6 +3,8 @@ name: CI/CD
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,26 +13,88 @@ permissions:
   id-token: write
 
 jobs:
-  test:
+  build:
+    name: Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm test
-
-  build:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+          cache: npm
+      - run: npm ci
+      - name: Check that the site files exist
+        run: test -f src/index.html && test -f src/gpa.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: src
 
-  deploy:
+  test:
+    name: Test
     needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: mkdir -p reports
+      - name: Unit tests with coverage (fails if line coverage < 80%)
+        run: npm run test:ci
+      - name: Upload test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: reports/
+
+  analysis:
+    name: Static Analysis
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: mkdir -p reports
+      - name: ESLint
+        run: npm run lint:ci
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: reports/eslint.json
+
+  quality-gate:
+    name: Quality Gate
+    needs: analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-reports
+          path: reports
+      - uses: actions/download-artifact@v4
+        with:
+          name: lint-report
+          path: reports
+      - name: Check quality criteria (no failed tests, coverage >= 80%, no lint problems)
+        run: node scripts/quality-gate.mjs 80
+
+  deploy:
+    name: Deploy
+    needs: quality-gate
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -38,3 +102,5 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Smoke test of the deployed page
+        run: curl --retry 5 --retry-delay 5 --retry-all-errors -fsS "${{ steps.deployment.outputs.page_url }}" | grep -q "Калькулятор среднего балла"
